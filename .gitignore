@@ -1,0 +1,32 @@
+﻿# Python bytecode / caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging / build artifacts
+build/
+dist/
+*.egg-info/
+
+# Generated scan reports (may contain cluster/secret metadata)
+reports/
+
+# Local env / credentials / kubeconfig
+.env
+.env.*
+*.kubeconfig
+kubeconfig
+
+# Editor / OS files
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
