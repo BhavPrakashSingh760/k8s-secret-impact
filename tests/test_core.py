@@ -83,10 +83,18 @@ class TemplateGuardTests(unittest.TestCase):
     def test_parse_output_roundtrip_and_malformed(self):
         fs, gs, rs, eor = "\x1f", "\x1d", "\x1c", "\x1e"
         rec = fs.join(["ns", "name", "Opaque", "2026-01-01T00:00:00Z", "true", "3",
-                       "app" + gs + "x" + rs, "", "Kind" + gs + "n" + rs, ""]) + eor
+                       "app" + gs + "x" + rs, "", "Kind" + gs + "n" + rs, "", "b" + rs + "a" + rs]) + eor
         recs, bad = parse_output(rec + "garbage" + eor)
         self.assertEqual(bad, 1)
         self.assertEqual((recs[0]["name"], recs[0]["data_keys"], recs[0]["immutable"]), ("name", 3, True))
+        self.assertEqual(recs[0]["data_key_names"], ["a", "b"])
+
+    def test_template_lists_key_names_but_never_values(self):
+        t = build_template()
+        self.assertIn("range $k, $_ := .data", t)
+        self.assertNotIn("{{$_}}", t)
+        with self.assertRaises(ValueError):
+            assert_template_safe(t.replace("{{$k}}", "{{$_}}"))
 
 
 class RetryTests(unittest.TestCase):

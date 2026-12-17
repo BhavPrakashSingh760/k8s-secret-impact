@@ -4,7 +4,8 @@ SECURITY DESIGN
 ---------------
 We never run ``kubectl get secrets -o json|yaml``. Instead a go-template is
 used which prints only an explicit allow-list of metadata fields. The Secret
-``data``/``stringData`` maps are never printed (only their *number* of keys is),
+``data``/``stringData`` maps are never printed (only their *number* of keys and the key *names*;
+the range over ``.data`` binds the value to ``$_`` and never prints it),
 and annotations are never dumped wholesale (``kubectl.kubernetes.io/
 last-applied-configuration`` can contain secret values).
 
@@ -57,13 +58,15 @@ ANNOTATION_ALLOWLIST = [
     "sealedsecrets.bitnami.com/managed",
 ]
 
-_FIELDS = 10
+_FIELDS = 11
 
 # Anything in a secret-reading template matching these is refused by the guard.
 _FORBIDDEN_IN_TEMPLATE = [
     re.compile(r"stringData"),
     re.compile(r"last-applied"),
-    re.compile(r"(?<!len )(?<!if )\.data\b"),     # .data only inside `len .data` / `if .data`
+    # .data only inside `len .data` / `if .data` / `range $k, $_ := .data` (value discarded)
+    re.compile(r"(?<!len )(?<!if )(?<!, \$_ := )\.data\b"),
+    re.compile(r"\$_(?!\s*:=)"),                  # the discarded value variable may never be used
     re.compile(r"base64decode"),
     re.compile(r"\{\{-?\s*\.metadata\.annotations\s*-?\}\}"),  # bare whole-map print
     re.compile(r"\{\{-?\s*\.metadata\.labels\s*-?\}\}"),       # bare whole-map print
@@ -101,7 +104,8 @@ def build_template() -> str:
         _allowlist_range(".metadata.annotations", ANNOTATION_ALLOWLIST), fs,
         "{{range .metadata.ownerReferences}}{{.kind}}", _sep("1d"), "{{.name}}", _sep("1c"), "{{end}}", fs,
         "{{range .metadata.managedFields}}{{.manager}}", _sep("1d"), "{{.operation}}", _sep("1d"),
-        "{{.time}}", _sep("1c"), "{{end}}",
+        "{{.time}}", _sep("1c"), "{{end}}", fs,
+        "{{range $k, $_ := .data}}{{$k}}", _sep("1c"), "{{end}}",
         _sep("1e"),
         "{{end}}",
     ]
@@ -126,6 +130,10 @@ def _pairs(blob: str) -> Dict[str, str]:
             k, v = item.split(GS, 1)
             out[k] = _clean(v)
     return out
+
+
+def _key_names(blob: str) -> List[str]:
+    return sorted({k.strip() for k in blob.split(RS) if k.strip()})
 
 
 def parse_table(doc: Dict[str, Any]) -> List[dict]:
@@ -166,6 +174,7 @@ def parse_table(doc: Dict[str, Any]) -> List[dict]:
             "creationTimestamp": _clean(str(meta.get("creationTimestamp") or "")),
             "immutable": False,          # not part of the Table
             "data_keys": data_keys,
+            "data_key_names": [],        # not part of the Table (names need the kubectl template)
             "labels": labels,
             "annotations": annotations,
             "ownerReferences": owners,
@@ -210,6 +219,7 @@ def parse_output(text: str) -> Tuple[List[dict], int]:
             "creationTimestamp": _clean(f[3]),
             "immutable": f[4].strip() == "true",
             "data_keys": data_keys,
+            "data_key_names": _key_names(f[10]),
             "labels": _pairs(f[6]),
             "annotations": _pairs(f[7]),
             "ownerReferences": owners,

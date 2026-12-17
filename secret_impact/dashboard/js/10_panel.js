@@ -45,7 +45,9 @@ function detailHtml(s){
   h+='<div class="risk-banner" style="background:'+RC[s.risk_level]+'"><b>Risk: '+esc(s.risk_level)+'</b> &middot; '+s.consumer_count+' consumer(s) &middot; usage: '+esc(s.usage_status)+(s.exists?'':' &middot; SECRET OBJECT MISSING')+'</div>';
   h+='<div class="sec-h">1. Secret metadata</div>'+kv([
     ['Cluster',esc(s.cluster)],['Namespace',esc(s.namespace)],['Name',esc(s.name)],['Type',esc(s.type)],['Category',esc(s.category)],
-    ['Keys in secret',s.exists?esc(s.data_keys)+' <span class="mut small">(count only; values are never read)</span>':'-'],
+    ['Keys in secret',s.exists?esc(s.data_keys)+' <span class="mut small">(values are never read)</span>':'-'],
+    ['Key names',s.exists?(function(){var ks=(s.data_key_names||[]).slice();((es&&es.remote_refs)||[]).forEach(function(r){if(r.secretKey&&r.secretKey!=='*'&&ks.indexOf(r.secretKey)<0)ks.push(r.secretKey);});
+      return ks.length?ks.map(function(k){return '<code>'+esc(k)+'</code>';}).join(' '):'<span class="mut small">not collected (--secrets-source table)</span>';})():'-'],
     ['Immutable',s.immutable?'yes':'no'],['Created',date(s.creationTimestamp)],
     ['Last updated',date(s.last_updated)+' <span class="mut small">(source: '+esc(s.last_updated_source)+')</span>'],
     ['Managed by',esc(s.managed_by||'-')],['Certificate',s.certificate?esc(s.certificate.name)+' (issuer '+esc(s.certificate.issuer_kind+'/'+s.certificate.issuer)+', ready '+esc(s.certificate.ready)+')':'-'],

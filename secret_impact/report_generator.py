@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterator, List, Optional, TextIO, Tuple
 from .models import RISK_RANK
 
 CSV_COLUMNS = [
-    "cluster", "namespace", "secret_name", "secret_type", "exists", "externalsecret", "externalsecret_kind",
+    "cluster", "namespace", "secret_name", "secret_type", "secret_keys", "exists", "externalsecret", "externalsecret_kind",
     "secret_store", "store_kind", "provider", "provider_ref", "remote_keys", "consumers", "workloads",
     "consumer_details", "workload_types", "consumption_methods", "risk_level", "risk_rules", "sync_status",
     "last_updated", "usage_status", "created", "recommended_action",
@@ -29,7 +29,11 @@ def csv_rows(secrets: List[dict]) -> List[Dict[str, Any]]:
         st = es.get("store") or {}
         rows.append({
             "cluster": s["cluster"], "namespace": s["namespace"], "secret_name": s["name"],
-            "secret_type": s["type"], "exists": "yes" if s["exists"] else "no",
+            "secret_type": s["type"],
+            "secret_keys": "; ".join(sorted(set(s.get("data_key_names", [])) |
+                                            {r["secretKey"] for r in es.get("remote_refs", [])
+                                             if r.get("secretKey") and r["secretKey"] != "*"})),
+            "exists": "yes" if s["exists"] else "no",
             "externalsecret": ("%s/%s" % (es["namespace"], es["name"])) if es else "",
             "externalsecret_kind": es.get("kind", ""),
             "secret_store": es.get("store_name", ""), "store_kind": es.get("store_kind", ""),

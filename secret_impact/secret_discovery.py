@@ -145,6 +145,7 @@ def normalize_secret(cluster: str, meta: dict) -> dict:
         "is_bootstrap": extra["is_bootstrap"],
         "immutable": meta.get("immutable", False),
         "data_keys": meta.get("data_keys", 0),
+        "data_key_names": meta.get("data_key_names", []),
         "creationTimestamp": meta.get("creationTimestamp", ""),
         "lastUpdated": _last_updated(meta),
         "age": age_human(meta.get("creationTimestamp", "")),
